@@ -1,0 +1,13 @@
+# Makoviychuk et al., arXiv 2108.10470v2, Table 17
+# Four mini-batches of 32,768 at the reference 4,096 environments.
+gym_id = "Isaac-Humanoid-Direct"
+horizon = 32
+epochs = 5
+batches = 4
+hidden = [400, 200, 100]
+kl = 0.008
+budget = 327_000_000
+local_iterations = 500
+observation_width = 87
+action_width = 21
+wrench = [54, 66]  # Half-open slice before the learned normalizer

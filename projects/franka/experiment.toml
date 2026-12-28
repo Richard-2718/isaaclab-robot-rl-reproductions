@@ -1,0 +1,12 @@
+# Isaac Lab, arXiv 2511.04831v1, Figure 13, state-based manipulation.
+# Training settings from Isaac Lab 3.0 FrankaCabinetPPORunnerCfg.
+gym_id = "Isaac-Open-Drawer-Franka-Direct"
+horizon = 96
+epochs = 5
+batches = 4
+hidden = [256, 128, 64]
+kl = 0.02
+budget = 157_286_400
+local_iterations = 400
+observation_width = 31
+action_width = 8

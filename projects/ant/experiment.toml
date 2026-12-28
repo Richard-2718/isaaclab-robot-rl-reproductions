@@ -1,0 +1,13 @@
+# Makoviychuk et al., arXiv 2108.10470v2, Table 17
+# Two mini-batches of 32,768 at the reference 4,096 environments.
+gym_id = "Isaac-Ant-Direct"
+horizon = 16
+epochs = 4
+batches = 2
+hidden = [256, 128, 64]
+kl = 0.008
+budget = 32_000_000
+local_iterations = 489
+observation_width = 60
+action_width = 8
+wrench = [28, 52]  # Half-open slice in the Direct observation
