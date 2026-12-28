@@ -1,4 +1,40 @@
-# Humanoid · A balance failure in half a second
+# Humanoid · What changes after 327 million transitions?
+
+Longer training increased nominal forward travel in **all three runs**. Masking the foot force and moment channels reversed the sign of the change in every run. The same 27 reset-state hashes match across the two checkpoints.
+
+![Per-seed forward distance with intact and masked foot observations at two budgets](https://github.com/Richard-2718/isaaclab-robot-rl-reproductions/releases/download/v2.0.0/humanoid-budget.png)
+
+Each line connects two checkpoints from a single training run. Symbols within each update group are offset horizontally for legibility. We kept the same actor normalization at evaluation and zeroed raw sensor channels before the normalizer.
+
+| Training seed | Intact, 501 → 2,495 (m) | Masked, 501 → 2,495 (m) | Masked survival at 2,495 |
+|---:|---:|---:|---:|
+| 42 | 70.76 → 83.17 | 59.82 → 7.64 | 0/768 |
+| 43 | 61.80 → 80.27 | 60.83 → 37.42 | 252/768 |
+| 44 | 75.54 → 85.79 | 66.18 → 41.73 | 54/768 |
+
+Mean nominal survival fell from 95.57% to 92.93% while nominal distance increased by 13.71 m. The average change with masked inputs was −33.35 m. The mask is a distribution shift. The experiment does not distinguish a greater reliance on foot signals from a greater sensitivity to the value used to replace them.
+
+## Comparing the same 1.2 seconds
+
+**501 updates · 65,667,072 transitions**
+
+![Intermediate policy in five exposures](https://github.com/Richard-2718/isaaclab-robot-rl-reproductions/releases/download/v2.0.0/biped-501.png)
+
+**2,495 updates · 327,024,640 transitions**
+
+![Final policy in five exposures at the same scale](https://github.com/Richard-2718/isaaclab-robot-rl-reproductions/releases/download/v2.0.0/biped-2495.png)
+
+Training seed 43, reset 2027, ID 0. Both camera spans cover 9.6 m. The five body poses are 0.3 s apart from 7.4 to 8.6 s. We centre each strip independently. The torso moves 4.70 m along X in the upper strip and 7.11 m in the lower one over these 1.2 seconds.
+
+![Logged return with intermediate checkpoint and restart marked](https://github.com/Richard-2718/isaaclab-robot-rl-reproductions/releases/download/v2.0.0/humanoid-training.png)
+
+Seed 42 resumed at 295.04 million transitions. The simulator and rolling return history restarted there. The brief drop in logged return cannot by itself establish a collapse of the learned policy. The other two runs were uninterrupted.
+
+[Study design](../../STUDY.md) · [Reproduce the study](../../REPRODUCING.md#reproduce-the-multi-seed-study)
+
+## Original single-seed pilot
+
+The earlier run below ended after 500 updates. Its checkpoint and episode statistics are separate from the intermediate checkpoints above.
 
 <table><tr><td width="42%"><img src="https://github.com/Richard-2718/isaaclab-robot-rl-reproductions/releases/download/v1.0.0/humanoid.png" alt="Humanoid at a wide stride with both arms raised"></td><td><img src="https://github.com/Richard-2718/isaaclab-robot-rl-reproductions/releases/download/v1.0.0/humanoid-paths.png" alt="Matched top-down torso paths, including the short delayed episode"></td></tr></table>
 
@@ -10,7 +46,7 @@ Ant often reaches timeout under a command delay while losing forward progress. D
 
 ## Training and learning check
 
-The [configuration](experiment.toml) follows the Humanoid column of the Isaac Gym recipe for rollout length, mini-batches, epochs, network widths and KL target. Local training used 500 updates and **65,536,000 transitions**. This is 20.0% of the paper's 327 million transition budget. The reference profile rounds that target up to 2,495 updates. We did not run that longer profile.
+The [configuration](experiment.toml) follows the Humanoid column of the Isaac Gym recipe for rollout length, mini-batches, epochs, network widths and KL target. Pilot training used 500 updates and **65,536,000 transitions**. This is 20.0% of the paper's 327 million transition budget. The multi-seed study above ran the full 2,495 updates.
 
 | First episodes, seed 2027 | Initial | Final PPO |
 |---|---:|---:|

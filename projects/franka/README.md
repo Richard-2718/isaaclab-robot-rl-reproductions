@@ -1,4 +1,48 @@
-# Franka · Which drawer did the controller open?
+# Franka · What completes a drawer pull?
+
+**Can a learned policy complete a partial demonstration?** We initialized a phase-conditioned actor from 13 seconds of designed arm motion. During the last three seconds the initial actor holds the commanded arm pose. PPO can change the entire motion. A single checkpoint supplies the policy at test time.
+
+[Study design](../../STUDY.md#optimization-and-controls) · [Results for each seed](../../RESULTS.md) · [Actor](../../pull_policy.py) · [PPO and evaluation](../../franka_ppo.py) · [Original pilot](#original-pilot)
+
+![A single Panda arm at four times, from approach to extraction](https://github.com/Richard-2718/isaaclab-robot-rl-reproductions/releases/download/v2.0.0/franka-pull.png)
+
+*The upper drawer must move more than 30 cm. We count a hold only when all 30 measurements in the last half second exceed this threshold.*
+
+## Nine matched tests
+
+PPO training seeds 42, 43 and 44 each have 768 test episodes across reset seeds 9031–9033. The three learned variants each received 5,898,240 simulator transitions per seed. The untrained controls repeat the same rule in the three evaluation processes.
+
+| Controller | Crossed / 2,304 | Held / 2,304 | Mean final (cm) |
+|---|---:|---:|---:|
+| Coordinated PPO | 2,304 | 2,304 | 40.00 |
+| Independent PPO | 2,211 | 1,051 | 32.72 |
+| Direct PPO | 0 | 0 | 0.00 |
+| Partial initialization | 0 | 0 | 20.65 |
+| Trained actor, last six commands removed | 0 | 0 | 20.47 |
+| Last velocity continued | 2,304 | 2,304 | 36.79 |
+| Last velocity × 1.25 | 2,304 | 2,304 | 39.99 |
+| Coordinated PPO, fingers forced open | 0 | 0 | 0.00 |
+| Coordinated PPO, two-tick delay | 2,304 | 2,304 | 40.00 |
+
+The **independent** actor is a useful warning about peak displacement. For seed 43 it crossed 30 cm in 747 of 768 trials but held that opening throughout the last half second in none. Its action coordinates and exploration scale differ from those of the coordinated policy. The **Direct** agent uses a different reward, control frequency and initial policy. Equal simulator budgets do not isolate the effect of exploration across all three variants.
+
+## What the gripper does
+
+![Three close-ups registered to the upper handle as the gripper closes and pulls](https://github.com/Richard-2718/isaaclab-robot-rl-reproductions/releases/download/v2.0.0/franka-handle.png)
+
+![Drawer displacement over 16 seconds for three controllers under the same reset](https://github.com/Richard-2718/isaaclab-robot-rl-reproductions/releases/download/v2.0.0/franka-opening.png)
+
+The trace shows one matched example (training seed 42, reset 9031, environment 0). The trained actor first crossed 30 cm in the **14.33 s** sample and reached 40 cm. The initial actor ended near 20.65 cm. The chart uses 30 Hz samples. We score all 60 Hz joint readings, including the terminal step.
+
+| Coordinated PPO at 15.9 s | Velocity extrapolation × 1.25 at 15.9 s |
+|:---:|:---:|
+| ![Trained actor with the upper drawer open](https://github.com/Richard-2718/isaaclab-robot-rl-reproductions/releases/download/v2.0.0/franka-trained.png) | ![Velocity extrapolation with the upper drawer open](https://github.com/Richard-2718/isaaclab-robot-rl-reproductions/releases/download/v2.0.0/franka-fast.png) |
+
+The learned final commands matter when the trained prefix is held fixed. A simple alternative also works. We can extend the last velocity of the demonstration, with the same feedback decoder and no PPO updates. A separate development test informed the 1.25 multiplier. All tests use the same cabinet geometry. They establish neither a general advantage over extrapolation nor transfer to a new cabinet.
+
+## Original pilot
+
+The earlier study below used a different training budget and included a separate trajectory search. Its results are excluded from the nine tests above.
 
 | PPO at closest approach | Lower-handle diagnostic | Fitted trajectory, top drawer |
 |:---:|:---:|:---:|

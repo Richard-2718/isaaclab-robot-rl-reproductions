@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 import hashlib
 from importlib.metadata import version
 import json
+import math
 import os
 from pathlib import Path
 import time
@@ -33,6 +34,8 @@ def parse_args(argv=None):
     p.add_argument("--audit-seeds", type=int, nargs="+", default=[2027, 2028, 2029])
     mode = p.add_mutually_exclusive_group()
     mode.add_argument("--iterations", type=positive, help="Default: full reference interaction budget")
+    mode.add_argument("--resume", type=Path, help="Continue a trusted local checkpoint to the original budget")
+    p.add_argument("--prior-seconds", type=float, help="Active time through the saved update, from the training log")
     mode.add_argument("--evaluate", type=Path, metavar="CHECKPOINT", help="Compare a local checkpoint to initialization")
     mode.add_argument("--watch", type=Path, metavar="CHECKPOINT", help="Show one local policy in the Kit viewer")
     mode.add_argument("--audit", type=Path, metavar="CHECKPOINT", help="Test paired control interventions")
@@ -40,6 +43,13 @@ def parse_args(argv=None):
     checkpoint = args.evaluate or args.watch or args.audit
     if checkpoint and not checkpoint.is_file():
         p.error("checkpoint does not exist")
+    if args.resume:
+        if not args.resume.is_file() or args.out:
+            p.error("Provide a checkpoint inside its interrupted training directory and omit --out")
+        if not args.prior_seconds or not math.isfinite(args.prior_seconds) or args.prior_seconds < 0:
+            p.error("Set a finite, positive --prior-seconds when resuming")
+    elif args.prior_seconds is not None:
+        p.error("--prior-seconds requires --resume")
     if args.watch and args.num_envs not in (None, 1):
         p.error("--watch follows a single robot")
     if args.watch_steps and not args.watch:
@@ -60,6 +70,30 @@ def write_json(path, data):
 def fingerprint(path):
     with path.open("rb") as stream:
         return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def continuation(checkpoint, task, seed, count):
+    """Require a consistent unfinished run. Never overwrite a later checkpoint."""
+    folder = checkpoint.parent
+    config = json.loads((folder / "config.json").read_text(encoding="utf-8"))
+    if (folder / "training.json").exists():
+        raise ValueError("Training already completed")
+    if (task, seed, count) != (config["task"], config["seed"], config["num_envs"]):
+        raise ValueError("Use the original task, seed and number of environments")
+    index = int(checkpoint.stem.removeprefix("model_"))
+    if (index < 0 or checkpoint.name != f"model_{index}.pt" or index + 1 >= config["iterations"]
+            or any(int(p.stem[6:]) > index for p in folder.glob("model_*.pt"))):
+        raise ValueError("Expected the latest intermediate model")
+    return config, index
+
+
+def restore(runner, checkpoint, index, count, horizon):
+    """Resume after the saved zero-based update. RSL-RL restores the optimizer."""
+    runner.load(str(checkpoint), map_location=runner.device)
+    if runner.current_learning_iteration != index:
+        raise ValueError("Checkpoint filename and stored iteration differ")
+    runner.current_learning_iteration = index + 1
+    runner.logger.tot_timesteps = (index + 1) * count * horizon
 
 
 def watch(env, runner, args):
@@ -94,7 +128,11 @@ def main():
     steps = args.iterations or spec.iterations(args.num_envs)
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     output = (args.out or Path("runs") / args.task / stamp).resolve()
-    if not args.watch:
+    if args.resume:
+        output = args.resume.resolve().parent
+        config, index = continuation(args.resume, args.task, args.seed, args.num_envs)
+        steps = config["iterations"]
+    elif not args.watch:
         output.mkdir(exist_ok=False, parents=True)
     if "ISAACSIM_ASSET_ROOT" not in os.environ and Path("assets/Isaac").is_dir():
         os.environ["ISAACSIM_ASSET_ROOT"] = Path("assets").resolve().as_posix()
@@ -129,7 +167,7 @@ def main():
         "sim": sim_version.read_text().strip() if sim_version.is_file() else "unknown",
         "packages": {p: version(p) for p in ("isaaclab", "rsl-rl-lib", "torch", "warp-lang")},
         "gpu": torch.cuda.get_device_name(0), "horizon": spec.horizon,
-        "hidden": spec.hidden, "epochs": spec.epochs, "minibatches": spec.batches,
+        "hidden": list(spec.hidden), "epochs": spec.epochs, "minibatches": spec.batches,
         "minibatch_size": args.num_envs * spec.horizon // spec.batches, "target_kl": spec.kl,
     }
     launch = {"headless": not args.watch, "device": "cuda:0"}
@@ -169,12 +207,28 @@ def main():
                 write_json(output / "comparison.json", meta)
             else:
                 meta.update(iterations=steps, transitions=steps * args.num_envs * spec.horizon)
-                write_json(output / "config.json", meta)
+                remaining = steps
+                if args.resume:
+                    meta["started_utc"] = config["started_utc"]
+                    if meta != config:
+                        raise ValueError("Runtime or training settings changed since the checkpoint")
+                    restore(runner, args.resume, index, args.num_envs, spec.horizon)
+                    remaining -= index + 1
+                    meta["restart"] = dict(started_utc=stamp, checkpoint=args.resume.name,
+                                           checkpoint_sha256=fingerprint(args.resume),
+                                           completed_updates=index + 1, remaining_updates=remaining,
+                                           prior_seconds_from_log=args.prior_seconds,
+                                           reset_simulation_and_rng=True)
+                else:
+                    write_json(output / "config.json", meta)
                 torch.cuda.synchronize()
                 start = time.perf_counter()
-                runner.learn(steps, init_at_random_ep_len=agent.init_at_random_ep_len)
+                runner.learn(remaining, init_at_random_ep_len=agent.init_at_random_ep_len)
                 torch.cuda.synchronize()
                 elapsed = time.perf_counter() - start
+                if args.resume:
+                    meta["restart"]["session_seconds"] = elapsed
+                    elapsed += args.prior_seconds
                 model = output / f"model_{steps - 1}.pt"
                 if not model.is_file():
                     raise RuntimeError("Training finished without its expected final checkpoint")

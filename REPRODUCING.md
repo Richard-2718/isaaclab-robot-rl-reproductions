@@ -26,7 +26,34 @@ $env:ISAACSIM_ASSET_ROOT = (Resolve-Path assets).Path.Replace('\','/')
 
 The first asset setup fetches 28 files from the NVIDIA Isaac 6.2 content library. Each file is checked against a pinned SHA-256. The fetcher leaves an existing mismatched file untouched. For a previously populated cache, supply its directory to `--dest` and set `ISAACSIM_ASSET_ROOT` to the same directory. It must contain `Isaac/`. USD files and dependencies remain on the workstation. Use the assets under the [NVIDIA Isaac Sim terms](https://www.nvidia.com/en-us/agreements/enterprise-software/isaac-sim-additional-software-and-materials-license/).
 
-## Run and inspect
+## Reproduce the multi-seed study
+
+Run these commands from the repository root after setup. Keep the same PowerShell session. Each job launches a fresh simulator process. The first command checks the planned jobs for collisions and missing prerequisites.
+
+```powershell
+& $sim suite.py --runs runs/v2 --dry-run
+& $sim suite.py --runs runs/v2
+& $env:PYTHONEXE verify_suite.py --runs runs/v2 --snapshot
+& $env:PYTHONEXE suite_report.py --runs runs/v2 --out runs/v2/report.md
+& $sim play.py --runs runs/v2 --seed 42 --check
+& $sim play.py --runs runs/v2 --seed 42
+```
+
+The full plan runs 36 jobs. To split it up, select `--seeds 42` or a subset of `--stages walk-train pull-train direct-train walk-test pull-test`. Complete both drawer training stages before the paired drawer tests. Use a new output root for another study. The verifier accepts all three seeds together. Omit `--snapshot` to recheck an existing manifest. The report goes to stdout when `--out` is absent.
+
+The viewer reads the checkpoint hashes recorded at training and evaluation. To launch one controller directly, pass `ant`, `humanoid`, `early`, `pull`, `independent` or `direct` after `play.py`. The original pilot has its own menu under `--runs runs`. A fresh clone requires local training before playback.
+
+### Restarting a training job
+
+The default plan trains continuously. Our seed 42 Humanoid session paused after 2,251 updates. To continue an interrupted RSL-RL run, pass its latest trusted checkpoint and cumulative active training time through that update. For example, the local continuation used
+
+```powershell
+& $sim run.py humanoid --seed 42 --resume runs/v2/seed_42/humanoid/train/model_2250.pt --prior-seconds 3119.024225950241
+```
+
+This example requires that specific unfinished directory, including its original config. Use the matching task, environment count and seed. The training budget comes from the config. The saved update is complete, so learning starts at the next index. The simulator, random streams and rolling statistics restart. The checkpoint supplies the actor, critic, normalizer and optimizer. Use only trusted local files because RSL-RL loads a Python checkpoint. See the [study protocol](STUDY.md) for how we account for the restart.
+
+## Run and inspect the original pilot
 
 Run a single small task first. The smoke profile exercises the full I/O path with 32 training environments, two PPO updates, eight evaluation environments and one audit reset seed. These measurements have no performance interpretation.
 

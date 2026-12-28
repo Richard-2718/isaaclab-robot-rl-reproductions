@@ -1,5 +1,36 @@
 # Ant · Sideways drift without a fall
 
+**A two-step command delay cut mean forward travel from 63.21 to 6.02 m.** The robot still reached the time limit in 84.24% of delayed episodes. Survival alone misses most of the change.
+
+![Ant under nominal control, four poses on a single world axis](https://github.com/Richard-2718/isaaclab-robot-rl-reproductions/releases/download/v2.0.0/ant-stride.png)
+
+![Ant with foot inputs masked, with the same times and camera scale](https://github.com/Richard-2718/isaaclab-robot-rl-reproductions/releases/download/v2.0.0/ant-mask.png)
+
+The upper strip shows intact observations. The lower strip masks foot forces and moments. The same robot starts from the same reset in both trials (training seed 42, reset 2027, ID 1). Frames 120, 131, 142 and 153 span 4.0 to 5.1 s. The ruler marks world X every 10 cm. The sign of lateral motion changes in this example.
+
+## Three training seeds
+
+| Training seed | Nominal (m) | Delayed (m) | Foot inputs masked (m) |
+|---:|---:|---:|---:|
+| 42 | 68.94 | 3.26 | 59.57 |
+| 43 | 57.60 | 19.46 | 6.19 |
+| 44 | 63.09 | −4.65 | 50.81 |
+| Mean ± sample SD | 63.21 ± 5.67 | 6.02 ± 12.29 | 38.86 ± 28.63 |
+
+Each cell above the last row averages 768 complete first episodes. Seed 43 lost 51.41 m with masked inputs even though 714 of 768 episodes reached the time limit. With seed 44, delayed control produced negative mean progress. Each model had the same 32,047,104-transition budget.
+
+| Intact at 2.033 s | Delayed at 2.033 s |
+|:---:|:---:|
+| ![Ant in a running pose](https://github.com/Richard-2718/isaaclab-robot-rl-reproductions/releases/download/v2.0.0/ant-intact.png) | ![Ant falling onto its back](https://github.com/Richard-2718/isaaclab-robot-rl-reproductions/releases/download/v2.0.0/ant-delay.png) |
+
+These views centre each robot separately. We chose the first nominal survivor lost under delay, so the table provides the relevant frequencies.
+
+[Training curves](https://github.com/Richard-2718/isaaclab-robot-rl-reproductions/releases/download/v2.0.0/ant-training.png) · [Study design](../../STUDY.md) · [Run all three seeds](../../REPRODUCING.md#reproduce-the-multi-seed-study)
+
+## Original single-seed pilot
+
+The following figures and intervals refer to the earlier seed 42 experiment. Its results are shown separately from the new three-run comparison.
+
 <table><tr><td width="44%"><img src="https://github.com/Richard-2718/isaaclab-robot-rl-reproductions/releases/download/v1.0.0/ant.png" alt="Eight-joint Ant reconstructed from the median-return rollout"></td><td><img src="https://github.com/Richard-2718/isaaclab-robot-rl-reproductions/releases/download/v1.0.0/ant-paths.png" alt="Matched horizontal trajectories for Ant, with an enlarged view of the start"></td></tr></table>
 
 The left panel uses the evaluation episode closest to the median return, environment 24. The right panel shows a different example selected for failure under delay, seed 2027 and environment 1. Both axes in each trajectory view have the same scale. The inset makes the short delayed trajectory visible.

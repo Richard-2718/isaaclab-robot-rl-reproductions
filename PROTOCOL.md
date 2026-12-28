@@ -1,5 +1,7 @@
 # Experimental protocol
 
+This page describes the original single-seed pilot and the common simulator settings. The [multi-seed study](STUDY.md) extends the walker budgets and introduces a second PPO implementation for Franka. Its training seeds, controls and inference rules take precedence for the current results.
+
 ## Scope and source map
 
 A task reproduction can match an environment family, inputs and update schedule while producing a different learning curve. This project checks those matches separately. The two locomotion projects port a published recipe. The manipulation project reproduces a named simulation task with its current training configuration. All three add evaluations of the frozen control policy.
@@ -40,7 +42,7 @@ Isaac Gym used a different software stack, including rl_games. Isaac Lab's locom
 
 ## Two evaluations with different purposes
 
-All PPO runs use training and environment startup seed 42. Each walker targets a point 1,000 m along world X relative to its environment origin. Initial joint offsets are sampled within ±0.2 rad and ±0.1 rad/s, with position clamping. The cabinet task samples friction at startup with 16 material buckets per sampler. It resets the robot's joint positions with offsets up to ±0.1 in the joint's native units, with zero velocity offset. Those startup materials can persist across resets. We use the same clustering convention for the two walkers even though their tasks do not specify that cabinet material randomization.
+The pilot uses training and environment startup seed 42. Each walker targets a point 1,000 m along world X relative to its environment origin. Initial joint offsets are sampled within ±0.2 rad and ±0.1 rad/s, with position clamping. The cabinet task samples friction at startup with 16 material buckets per sampler. It resets the robot's joint positions with offsets up to ±0.1 in the joint's native units, with zero velocity offset. Those startup materials can persist across resets. We use the same clustering convention for the two walkers even though their tasks do not specify that cabinet material randomization.
 
 **Learning check.** In a new process, a freshly initialized policy and the final policy each act deterministically for the first episode of 256 environments. Both resets use seed 2027. The initial policy is a reference network initialized in the evaluation process. We did not save the exact training initialization. This check uses the native reset path. We compare group means and make no paired inference from it.
 
